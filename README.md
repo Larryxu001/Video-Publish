@@ -30,3 +30,7 @@
 ## 致谢
 
 平台适配思路参考了 [MultiPost-Extension](https://github.com/leaperone/MultiPost-Extension)（Apache-2.0）。
+
+## 许可证
+
+[MIT](LICENSE)
