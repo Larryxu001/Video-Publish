@@ -15,7 +15,19 @@ VP.listen(async (job, source, step) => {
     const host = document.querySelector("xhs-publish-btn");
     return (host && chrome.dom.openOrClosedShadowRoot(host)) || document;
   };
-  await VP.clickText(root, job.auto ? ["发布"] : ["暂存离开"]);
+  // 小红书网页草稿只存在浏览器里，所以“存草稿”改为按“仅自己可见”发布，内容留在账号里
+  if (!job.auto) {
+    const shown = () => document.querySelector(".permission-card-select .d-select-description")?.textContent.trim();
+    const option = await wait(
+      () => [...document.querySelectorAll(".custom-option")].find((e) => e.textContent.trim() === "仅自己可见"),
+      "“仅自己可见”选项（没有发布）"
+    );
+    option.click();
+    await sleep(1500);
+    // 没确认选上就停下，绝不能发成公开
+    if (shown() !== "仅自己可见") throw new Error("没能选上“仅自己可见”，没有发布");
+  }
+  await VP.clickText(root, ["发布"]);
   await sleep(5000);
-  return (job.auto ? "已点“发布”" : "已点“暂存离开”") + "，请到后台确认" + (job.cover ? "（封面没有传，需要的话在草稿里手动选）" : "");
+  return (job.auto ? "已点“发布”" : "已按“仅自己可见”发布") + "，请到后台确认" + (job.cover ? "（封面没有传）" : "");
 });
