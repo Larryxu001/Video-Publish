@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视频分发</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font: 14px/1.6 system-ui, sans-serif; background: #f7f8fa; color: #1f2328; margin: 0; padding: 24px 16px; }
+  main { max-width: 960px; margin: 0 auto; display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; align-items: start; }
+  h1 { grid-column: 1 / -1; margin: 0; font-size: 20px; }
+  section { background: #fff; border: 1px solid #e6e8eb; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  h2 { margin: 0 0 8px; font-size: 14px; }
+  label.f { display: block; margin-top: 12px; color: #57606a; }
+  input[type=text], textarea, select { width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; color: #1f2328; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; }
+  input[type=file] { display: block; width: 100%; margin-top: 4px; }
+  video { display: none; max-width: 100%; max-height: 320px; margin-top: 8px; border-radius: 8px; background: #000; }
+  .p label { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+  .p label:hover { background: #eef0f3; }
+  .p small { margin-left: auto; color: #8c959f; }
+  .g { color: #57606a; margin: 8px 0 0; font-size: 12px; }
+  input[type=checkbox] { width: 16px; height: 16px; accent-color: #2457d6; }
+  button { width: 100%; padding: 10px; font: inherit; font-weight: 600; color: #fff; background: #2457d6; border: 0; border-radius: 10px; cursor: pointer; }
+  button:disabled { opacity: .5; }
+  pre { margin: 12px 0 0; white-space: pre-wrap; font: 12px/1.7 ui-monospace, monospace; color: #57606a; }
+  @media (max-width: 720px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<h1>视频分发</h1>
+
+<div>
+  <section>
+    <label class="f" style="margin-top:0">视频 <input type="file" id="video" accept="video/*"></label>
+    <video id="preview" controls muted></video>
+    <label class="f">封面（可不选） <input type="file" id="cover" accept="image/*"></label>
+  </section>
+  <section>
+    <label class="f" style="margin-top:0">标题 <input type="text" id="title"></label>
+    <label class="f">简介 <textarea id="content" rows="6"></textarea></label>
+    <label class="f">标签（空格分开，不用加 #） <input type="text" id="tags"></label>
+  </section>
+</div>
+
+<div>
+  <section class="p">
+    <h2>发到哪里</h2>
+    <div class="g">中国大陆</div>
+    <label><input type="checkbox" value="VIDEO_DOUYIN"> 抖音</label>
+    <label><input type="checkbox" value="VIDEO_WEIXINCHANNEL"> 视频号</label>
+    <label><input type="checkbox" value="VIDEO_REDNOTE"> 小红书</label>
+    <div class="g">国际</div>
+    <label><input type="checkbox" value="VIDEO_YOUTUBE" checked> YouTube</label>
+    <label><input type="checkbox" value="DYNAMIC_X"> X</label>
+  </section>
+  <section>
+    <h2>YouTube 设置</h2>
+    <label class="f">是否面向儿童 <select id="kids"><option value="no" selected>不是</option><option value="yes">是</option></select></label>
+    <label class="f">直接发布时的公开范围 <select id="vis"><option value="PUBLIC" selected>公开</option><option value="UNLISTED">不公开列出</option><option value="PRIVATE">私享</option></select></label>
+    <p class="g">选“存草稿”时，YouTube 按私享保存。</p>
+  </section>
+  <section class="p">
+    <h2>怎么发</h2>
+    <label><input type="radio" name="mode" value="draft" checked> 存草稿（不发布）</label>
+    <label><input type="radio" name="mode" value="publish"> 直接发布（会真的发出去）</label>
+    <p><button id="go">开始分发</button></p>
+    <pre id="log"></pre>
+  </section>
+</div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const log = (text) => { $("log").textContent += text + "\n"; };
+
+// 网页和扩展之间用 window.postMessage 通信
+const OWN = { VIDEO_DOUYIN: "douyin", VIDEO_WEIXINCHANNEL: "channels", VIDEO_REDNOTE: "xhs", VIDEO_YOUTUBE: "youtube", DYNAMIC_X: "x" };
+let ownReady = false;
+window.addEventListener("message", (e) => {
+  const m = e.data;
+  if (e.source !== window || !m?.vpFromExt) return;
+  if (m.type === "pong") ownReady = true;
+  if (m.type === "status") log(m.platform + "：" + m.text);
+});
+const ping = () => window.postMessage({ vp: "ping" }, location.origin);
+ping();
+
+$("go").onclick = async () => {
+  $("log").textContent = "";
+  const video = $("video").files[0];
+  const names = [...document.querySelectorAll(".p input[type=checkbox]:checked")].map((i) => i.value);
+  if (!video || !names.length) return log("请先选视频，并至少勾一个平台。");
+
+  $("go").disabled = true;
+  const title = $("title").value.trim();
+  const content = $("content").value.trim();
+  const tags = $("tags").value.split(/[\s#,，]+/).filter(Boolean);
+  const cover = $("cover").files[0];
+  const auto = document.querySelector("input[name=mode]:checked").value === "publish";
+
+  ping();
+  await new Promise((r) => setTimeout(r, 500));
+  if (!ownReady) log("没找到“视频分发助手”扩展：装好后刷新本页。");
+  else window.postMessage({ vp: "publish", platforms: names.map((n) => OWN[n]), job: {
+    title, content, tags, auto, video, cover: cover || null,
+    youtube: { kids: $("kids").value === "yes", visibility: auto ? $("vis").value : "DRAFT" },
+  } }, location.origin);
+  $("go").disabled = false;
+};
+  $("video").onchange = () => {
+    const f = $("video").files[0];
+    $("preview").style.display = f ? "block" : "none";
+    if (f) $("preview").src = URL.createObjectURL(f);
+  };
+</script>
+</body>
+</html>

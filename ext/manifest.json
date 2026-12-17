@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "视频分发助手",
+  "version": "0.2.0",
+  "description": "把本地网页里的视频分发到抖音、视频号、小红书、YouTube、X",
+  "permissions": [
+    "scripting",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "https://studio.youtube.com/*",
+    "https://www.youtube.com/*",
+    "https://x.com/*",
+    "https://creator.xiaohongshu.com/*",
+    "https://creator.douyin.com/*",
+    "https://channels.weixin.qq.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "bridge.js"
+      ]
+    }
+  ]
+}
